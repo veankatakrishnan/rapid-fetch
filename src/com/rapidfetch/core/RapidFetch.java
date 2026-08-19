@@ -4,51 +4,71 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Phase 1: Basic Key-Value Store
+ * Phase 2: Object-Oriented Refactoring
  * This class represents the core engine of our in-memory data store.
  */
 public class RapidFetch {
 
     /*
-     * We declare 'store' using the Map interface, but instantiate it with a HashMap.
-     * We also mark it 'final' so the reference cannot be reassigned.
+     * We have updated our map to store our new CacheEntry object
+     * instead of a raw String. This allows us to store metadata!
      */
-    private final Map<String, String> store;
+    private final Map<String, CacheEntry> store;
 
     public RapidFetch() {
         this.store = new HashMap<>();
     }
 
     /**
-     * Sets a key to hold the string value.
-     * 
-     * @param key   The key to store.
-     * @param value The value to associate with the key.
+     * Sets a key to hold the string value with no expiration.
      */
     public void set(String key, String value) {
         if (key == null) {
             throw new IllegalArgumentException("Key cannot be null");
         }
-        store.put(key, value);
+        store.put(key, new CacheEntry(value));
+    }
+
+    /**
+     * Sets a key to hold the string value with a specific Time-To-Live (TTL).
+     * 
+     * @param key        The key to store.
+     * @param value      The value to associate with the key.
+     * @param ttlMillis  How long (in milliseconds) before the key expires.
+     */
+    public void set(String key, String value, long ttlMillis) {
+        if (key == null) {
+            throw new IllegalArgumentException("Key cannot be null");
+        }
+        store.put(key, new CacheEntry(value, ttlMillis));
     }
 
     /**
      * Get the value of the specified key.
-     * 
-     * @param key The key to retrieve.
-     * @return The value associated with the key, or null if the key does not exist.
+     * If the key has expired, it is deleted and null is returned.
      */
     public String get(String key) {
         if (key == null) {
             return null;
         }
-        return store.get(key);
+        
+        CacheEntry entry = store.get(key);
+        
+        if (entry == null) {
+            return null; // Key doesn't exist
+        }
+
+        // Lazy Eviction: Check if the entry is expired right when someone asks for it
+        if (entry.isExpired()) {
+            store.remove(key); // Clean it up!
+            return null;       // Act as if it never existed
+        }
+
+        return entry.getValue();
     }
 
     /**
      * Removes the specified key.
-     * 
-     * @param key The key to remove.
      */
     public void del(String key) {
         if (key != null) {
